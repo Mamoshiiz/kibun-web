@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>パスワードの再設定 | Kibun</title>
+  <title>Kibun</title>
   <style>
     :root {
       --primary: #6B9E8D;
@@ -144,15 +144,24 @@
       <h1>リンクが無効です</h1>
       <p class="sub">
         このリンクは有効期限が切れているか、すでに使用済みです。<br />
-        アプリからもう一度パスワードリセットをお試しください。
+        お手数ですが、アプリからもう一度お試しください。
       </p>
     </div>
 
-    <!-- 完了 -->
+    <!-- パスワード変更 完了 -->
     <div id="done-area" class="hidden">
       <h1>変更が完了しました</h1>
       <p class="sub">
         新しいパスワードでアプリにログインしてください。<br />
+        この画面は閉じて構いません。
+      </p>
+    </div>
+
+    <!-- メール確認 完了 -->
+    <div id="confirm-done-area" class="hidden">
+      <h1>メールアドレスの確認が完了しました</h1>
+      <p class="sub">
+        Kibun アプリに戻り、登録したメールアドレスとパスワードでログインしてください。<br />
         この画面は閉じて構いません。
       </p>
     </div>
@@ -197,11 +206,14 @@
 
       if (p.errorDesc) { hide('loading'); show('invalid-area'); return; }
 
+      // type=recovery はパスワード再設定、それ以外（signup / email など）はメール確認
+      const isRecovery = p.type === 'recovery';
+
       try {
         if (p.tokenHash) {
           // token_hash 方式（推奨・全ブラウザで成立）
           const { error } = await client.auth.verifyOtp({
-            type: 'recovery',
+            type: p.type || 'recovery',
             token_hash: p.tokenHash,
           });
           if (error) throw error;
@@ -218,7 +230,13 @@
           if (!data.session) throw new Error('no token');
         }
         hide('loading');
-        show('form-area');
+        if (isRecovery) {
+          show('form-area');
+        } else {
+          // メール確認はここで完了。Web 側にセッションを残さない。
+          await client.auth.signOut();
+          show('confirm-done-area');
+        }
       } catch (e) {
         hide('loading');
         show('invalid-area');
